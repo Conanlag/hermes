@@ -1,51 +1,24 @@
-# ADR-009: Gestión de la cola en memoria
+# ADR-009: Cola persistente y reserva de trabajos pendientes
 
 ## Contexto
 
-Hermes necesita administrar los Jobs que se encuentran pendientes de ejecución. Debido a que el sistema actualmente no implementa concurrencia, los Jobs deben procesarse de manera secuencial.
-
-Se requiere determinar cómo se almacenarán temporalmente los Jobs pendientes y en qué orden serán procesados.
+Hermes ejecuta Jobs concurrentemente mediante un pool limitado. Los pendientes deben sobrevivir al cierre del CLI y poder continuar tras recuperar el scheduler.
 
 ## Decisión
 
-La cola de Jobs se administrará **en memoria** y utilizará un comportamiento **FIFO (First In, First Out)**.
+Los pendientes se representan como registros `QUEUED` en `jobs.json`. `reservarTrabajo()` recorre el arreglo persistido y toma el primer pendiente válido dentro de una modificación protegida; lo pasa a `RUNNING` para que otro worker no lo reserve otra vez.
 
-Los Jobs serán procesados en el mismo orden en que fueron recibidos por Hermes.
+La selección sigue el orden del arreglo persistido. Con varios workers, ese orden de reserva no garantiza el orden de arranque efectivo ni de terminación de los programas.
 
-Por ejemplo:
+`trabajos_maximos` dimensiona el pool; `max_cola` agrega cupos de espera y la admisión limita activos a su suma, según [ADR-017](ADR-017-Cola-Espera.md). En cierre y recuperación, los QUEUED válidos se conservan; RUNNING sin supervisor se trata según ADR-011.
 
-```text
-Llegada:
-
-Job 1
-Job 2
-Job 3
-Job 4
-Job 5
-```
-
-Orden de procesamiento:
-
-```text
-Job 1 → RUNNING
-Job 1 → SUCCEEDED
-
-Job 2 → RUNNING
-Job 2 → SUCCEEDED
-
-Job 3 → RUNNING
-...
-```
-
-Mientras un Job se encuentra en ejecución, los siguientes Jobs permanecen pendientes en la cola.
-
-La cola en memoria representa el estado temporal de los Jobs durante la ejecución de Hermes. La información permanente de los Jobs se mantiene mediante el mecanismo de persistencia definido en el **ADR-005: Implementación de persistencia**.
+Esta descripción reemplaza el diseño inicial de cola exclusivamente en memoria y procesamiento secuencial: la fuente de pendientes actual es el almacenamiento persistente.
 
 ## Justificación
 
-| Justificación     | La administración en memoria permite implementar una cola sencilla para el procesamiento secuencial de Jobs sin introducir infraestructura adicional. El comportamiento FIFO garantiza que los Jobs sean procesados en el orden en que fueron recibidos. |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alternativas      | Utilizar una cola persistente en disco o una estructura de base de datos para administrar los Jobs pendientes.                                                                                                                                           |
-| Consecuencias     | La cola es sencilla de implementar y permite procesar los Jobs de manera secuencial y predecible.                                                                                                                                                        |
-| Riesgos           | Los elementos de la cola en memoria pueden perderse si Hermes termina inesperadamente antes de procesarlos.                                                                                                                                              |
-| Evidencia técnica | Los Jobs pendientes se administran en memoria y se procesan secuencialmente siguiendo el orden de llegada (FIFO).                                                                                                                                        |
+| Justificación | Usar el estado persistido como cola mantiene una fuente de verdad para CLI, scheduler y recuperación. |
+| --- | --- |
+| Alternativas | Cola exclusivamente volátil, broker externo o base de datos. |
+| Consecuencias | Varios workers pueden ejecutar simultáneamente; las reservas se serializan y los pendientes se conservan entre reinicios. |
+| Riesgos | Recorrer y reescribir JSON tiene coste creciente; bloqueos y disco afectan progreso. FIFO de selección no implica justicia temporal ni finalización FIFO. |
+| Evidencia técnica | [scheduler.cpp](../../src/hermes/src/scheduler/scheduler.cpp), [storage.cpp](../../src/hermes/src/storage/storage.cpp), [TC-002](../../verif/test-cases/TC-002.md) y [TC-022](../../verif/test-cases/TC-022.md). |

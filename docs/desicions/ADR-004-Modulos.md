@@ -2,70 +2,23 @@
 
 ## Contexto
 
-Se requiere una estructura interna que permita organizar el código de acuerdo con las responsabilidades de cada componente. Debido a que el proyecto continuará incorporando funcionalidades como gestión de procesos, estados, persistencia, IPC y comunicación de red, mantener toda la lógica dentro de `main.cpp` dificultaría la lectura, mantenimiento y extensión del código.
-
-Por este motivo, es necesario establecer una organización de carpetas que permita separar las bibliotecas, los módulos funcionales y los archivos de persistencia.
+Hermes implementa admisión, ejecución, supervisión, persistencia y operaciones de red. Separar estas responsabilidades permite seguir el comportamiento sin concentrarlo en `main.cpp`.
 
 ## Decisión
 
-Se utilizará una estructura modular basada en la separación de responsabilidades. Los archivos de cabecera desarrollados por el proyecto y las bibliotecas externas se almacenarán en `include/`, mientras que la implementación de cada módulo se encontrará dentro de su propia carpeta en `src/`.
-Además los datos de persistencia se almacenarán en `data/`.
+Las interfaces y utilidades compartidas están en `include/`; las implementaciones se organizan bajo `src/` en `job`, `status`, `filter`, `cancel`, `clean`, `config`, `events`, `health`, `help`, `process`, `recovery`, `scheduler`, `validator`, `version` y `network`. El IPC local se implementa en `process` y `scheduler`; no existe un directorio `src/IPC`.
 
-La estructura inicial será:
+`main.cpp` coordina el CLI. `include/nlohmann/json.hpp` es la dependencia JSON incluida. El `Makefile` descubre los `.cpp` y usa `-Iinclude`.
 
-```text
-hermes/
+`config`, `data` y `network` junto al ejecutable de desarrollo son enlaces simbólicos. Configuración: `$XDG_CONFIG_HOME/hermes` si la variable es absoluta, o `$HOME/.config/hermes`. Datos: `directorio_datos` válido o `$HOME/.local/share/hermes/data`. Red: `$HOME/.local/share/hermes/network`, independiente de los datos. El binario sin argumentos adapta los enlaces en una copia de desarrollo; conserva y reporta conflictos con directorios reales.
 
-├── include/
-│   ├── filter.h
-│   ├── job.h
-│   ├── status.h
-│   └── version.h
-│
-├── src/
-│   ├── filter/
-│   │   └── filter.cpp
-│   ├── job/
-│   │   └── job.cpp
-│   ├── status/
-│   │   └── status.cpp
-│   ├── version/
-│   │   └── version.cpp
-│   ├── IPC/
-│   ├── network/
-│   └── main.cpp
-│
-├── data/
-│   └── jobs.json
-│
-├── Makefile
-└── README.md
-```
+El inventario completo se mantiene en [Estructura del proyecto](../technical-guide/2-Nucleo%20del%20proyecto/Estructura%20del%20proyecto.md).
 
-Cada directorio tendrá una responsabilidad específica:
+## Justificación
 
-* **`include/`**: contendrá las bibliotecas propias del proyecto y las bibliotecas externas que sean necesarias para la compilación.
-* **`src/`**: contendrá la implementación de los diferentes módulos del proyecto.
-* **`src/job/`**: contendrá las funciones relacionadas con la creación y administración de jobs.
-* **`src/status/`**: contendrá la lógica relacionada con los estados de los jobs.
-* **`src/filter/`**: contendrá la lógica relacionada con los filtros de búsqueda de jobs.
-* **`src/version/`**: contendrá la implementación del comando `version`.
-* **`src/IPC/`**: contendrá los componentes relacionados con la comunicación entre procesos.
-* **`src/network/`**: contendrá los componentes relacionados con la comunicación entre computadoras dentro de una red.
-* **`data/`**: contendrá temporalmente la información persistente de los procesos, como `jobs.json`.
-* **`main.cpp`**: funcionará como punto de entrada del programa y se encargará principalmente de interpretar los comandos y coordinar los diferentes módulos.
-
-### Ubicación de datos vigente
-
-La estructura `data/` mostrada en la decisión inicial actualmente es un enlace simbólico desde `src/hermes/data` a `$HOME/.local/share/hermes/data/`. El directorio físico contiene `jobs.json`, `config.json`, `jobs.lock` y `scheduler.lock`; sus responsabilidades se detallan en la guía técnica de [Estructura del proyecto](../technical-guide/2-Nucleo%20del%20proyecto/Estructura%20del%20proyecto.md#directorio-de-datos-persistentes).
-
-Los módulos se mantendrán separados para evitar convertir `main.cpp` en un archivo monolítico con una gran cantidad de código. Cada funcionalidad tendrá su propia implementación y podrá ser utilizada desde `main.cpp` mediante sus archivos de cabecera.
-
-Además, se utilizará la opción `-Iinclude` en el `Makefile` para indicar al compilador la ubicación de las cabeceras. De esta manera, los archivos de implementación podrán incluir las bibliotecas del proyecto sin necesidad de declarar individualmente cada ruta de inclusión dentro del `Makefile`.
-
-| Justificación     | La separación por módulos permite organizar el código de acuerdo con sus responsabilidades, mejorar la legibilidad y facilitar el mantenimiento y crecimiento del proyecto.                                                                                                                    |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alternativas      | 1. No utilizar archivos de cabecera: declarar directamente las funciones de otros archivos .cpp dentro de los archivos donde sean utilizadas. 2. No separar los módulos por carpetas: mantener los archivos .cpp de los diferentes módulos directamente dentro de src/.                                                                                                                                                                       |
-| Consecuencias     | El código queda distribuido en componentes independientes, facilitando la incorporación de nuevas funcionalidades y reduciendo la cantidad de lógica concentrada en `main.cpp`. Como consecuencia, será necesario mantener una estructura de archivos y dependencias correctamente organizada. |
-| Riesgos           | Una separación excesiva o una mala definición de responsabilidades puede generar dependencias innecesarias entre módulos y dificultar la comprensión de la estructura del proyecto.                                                                                                            |
-| Evidencia técnica | El proyecto contará con directorios independientes para `job`, `status`, `filter`, `version`, `IPC` y `network`, mientras que sus archivos de cabecera estarán centralizados en `include/`. El `Makefile` utilizará `-Iinclude` para localizar dichas cabeceras durante la compilación.        |
+| Justificación | La separación permite revisar contratos, efectos y dependencias por módulo. |
+| --- | --- |
+| Alternativas | Concentrar el código en main o declarar interfaces directamente entre archivos de implementación. |
+| Consecuencias | Los módulos comparten el dominio y las rutas centralizadas sin compartir archivos de datos entre equipos. |
+| Riesgos | Dependencias circulares o contratos duplicados pueden dificultar cambios y pruebas. |
+| Evidencia técnica | [main.cpp](../../src/hermes/src/main.cpp), [data_paths.h](../../src/hermes/include/data_paths.h) y [Makefile](../../src/hermes/Makefile) implementan coordinación, rutas y construcción. |

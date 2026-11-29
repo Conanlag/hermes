@@ -42,7 +42,7 @@ src/hermes/
 |---|---|
 | `include/event_log.h` | Declaración del enumerado `EventLevel` (`DEBUG`, `INFO`, `WARN`, `ERROR`) y de la clase `EventLog` con `log_event` (para trabajos con `job_id` explícito), `log_event_system` (para eventos pre-creación/globales con `job_id: null`) y `watch_logs` (para seguir nuevos eventos en terminal). |
 | `src/events/event_log.cpp` | Implementación del logger. Genera la entrada JSON con `ts`, `job_id`, `level`, `message` y `context` opcional. Realiza escritura directa con descriptores POSIX (`open/write`), protegida con `flock(LOCK_EX)`, escritura atómica por línea y `fsync`. También lee `events.jsonl` línea por línea para el comando `hermes logs`. |
-| `include/data_paths.h` | Añade inicialización de `events.jsonl` vacío junto a `jobs.json`, `config.json` y `jobs.lock`. Provee `rutaEventsLog()` reutilizando `rutaDatos()`. |
+| `include/data_paths.h` | Inicializa `events.jsonl` vacío junto a `jobs.json` y `jobs.lock`; `config.json` está en el directorio separado de configuración. Provee `rutaEventsLog()` reutilizando `rutaDatos()`. |
 | `src/job/job.cpp` | Registra `"Job recibido"` al crear el trabajo. Mantiene integración con los eventos del ciclo de vida cuando aplica. |
 | `src/scheduler/scheduler.cpp` | Núcleo del ciclo de vida. Registra `"Transición a RUNNING"` con PID, `"Transición a SUCCEEDED/FAILED/Cancelación exitosa"`, `"Error interno del daemon"` con `errno`/detalle y fallos de `fork/open`. |
 | `src/main.cpp` | Punto de entrada CLI. Registra `"Cancelación solicitada"` **antes** de llamar a `cancelarJobDetallado()` (con `origen: "CLI"`, `accion: "SOLICITUD"`). Registra `"Petición inválida"` en casos `NO_EXISTE`/`NO_CANCELABLE` y expone `hermes logs`. |
@@ -89,7 +89,7 @@ static std::string level_to_string(EventLevel level);
 
 ### `include/data_paths.h`
 
-Se amplió `inicializarDatos()` para crear `events.jsonl` vacío si no existe (junto a `jobs.json`, `config.json`, `jobs.lock`). Se añadió:
+Se amplió `inicializarDatos()` para crear `events.jsonl` vacío si no existe (junto a `jobs.json` y `jobs.lock`; la configuración usa su propio directorio). Se añadió:
 ```cpp
 inline std::string rutaEventsLog() {
     return rutaDatos("events.jsonl");

@@ -17,35 +17,20 @@ Escalabilidad y confiabilidad.
 
 ## Verificación
 
-El caso de integración [TC-018](../../../verif/test-cases/TC-018.md) comprueba un fixture de 519 Jobs: valida IDs únicos, estructura JSON, metadatos y resultados; consulta los Jobs `echo`; y verifica que Hermes no modifique el fixture.
+La aceptación requiere un escenario aislado con al menos 500 registros, IDs únicos, metadatos íntegros y consulta posterior sin alterar el historial. El caso TC-018 actual verifica idempotencia de solicitudes, no esa capacidad; no debe atribuirse a ese script la validación de un fixture de 519 Jobs.
 
-Como prueba manual de escritura en un `HOME` de prueba, el siguiente lote agrega 400 Jobs:
-
-```bash
-for i in {1..400}; do
-    hermes job echo "HOLA MUNDO $i"
-done
-```
-
-El lote debe ejecutarse cuando ya existan al menos 100 registros en ese entorno (o ajustarse para crear un total de 500). Después se puede crear un Job identificable y consultar sus registros:
-
-```bash
-time hermes job sleep 30
-time hermes filter programa sleep
-```
-
-El comando `hermes job sleep 30` registra un Job y normalmente devuelve antes de que termine el proceso. La consulta por programa permite encontrarlo mientras está `RUNNING`; no debe confundirse el tiempo de esa consulta con la duración de `sleep`.
+Un lote de envíos no prueba por sí solo el criterio: puede sufrir rechazos por capacidad, y debe contar los registros realmente admitidos y verificar su estructura. Esta actualización no añade ni ejecuta una prueba de capacidad.
 
 ## Evidencia
 
-Las ejecuciones de TC-018 validaron que los 519 Jobs del fixture conservaran IDs, metadatos y resultados. La evidencia está en [results_TC-018.md](../../../verif/results/results_TC-018.md). El fixture original está en `verif/json_test/TC-18/jobs.json`; la prueba lo copia a un directorio temporal y comprueba que no se altere.
+Existe [jobs.json de prueba](../../../verif/json_test/TC-18/jobs.json) como fixture histórico. Su presencia no demuestra que un script vigente lo haya validado. [results_TC-018.md](../../../verif/results/results_TC-018.md) contiene resultados de idempotencia y no se usa como evidencia de 500 registros. La matriz deja la evidencia de RNF-06 pendiente; su requisito y métricas se mantienen.
 
 ## Módulos o componentes afectados
 
 - `job`: creación de registros y asignación de identificadores.
 - `storage`: persistencia y lectura del arreglo de Jobs.
 - `filter`: consulta de registros persistidos.
-- `verif/scripts/TC-018.sh`: validación del fixture y sus metadatos.
+- Verificación: falta identificar una ejecución vigente que valide la capacidad y los metadatos requeridos.
 
 ## Restricciones tecnológicas o de arquitectura
 

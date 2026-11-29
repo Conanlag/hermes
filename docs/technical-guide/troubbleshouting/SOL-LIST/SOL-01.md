@@ -1,156 +1,39 @@
-# SOL-01 Resolución de ERR-01: Ejecución global de Hermes y vinculación del directorio de datos para desarrollo
+# SOL-01: Resolución de ERR-01 — Rutas independientes del directorio de trabajo
 
 ## Problema identificado
 
-El comando `hermes job` fallaba al ejecutarse fuera del directorio `hermes/src/hermes`, debido a que los archivos `jobs.json` y `config.json` se buscaban mediante rutas relativas:
+La versión inicial buscaba `data/jobs.json` según el directorio actual de la terminal; ejecutar job o cancel desde otra ruta podía fallar al guardar. [ERR-01](../ERR-LIST/ERR-01.md) conserva la reproducción histórica.
 
-```cpp
-const string archivoJobs = "data/jobs.json";
-const string archivoConfiguracion = "data/config.json";
-```
+## Implementación vigente
 
-Esto provocaba que Hermes intentara acceder a un directorio `data` dentro de la ubicación actual de la terminal, en lugar de utilizar una ubicación persistente y compartida.
+[data_paths.h](../../../../src/hermes/include/data_paths.h) centraliza las rutas:
 
-## Solución implementada
+| Función/ruta | Resolución |
+| --- | --- |
+| `rutaConfiguracion()` | `$XDG_CONFIG_HOME/hermes` cuando es absoluto, o `$HOME/.config/hermes`. Allí están config.json y config.lock. |
+| `rutaDatos()` | `directorio_datos` válido de config.json o `$HOME/.local/share/hermes/data`. Allí están Jobs, eventos y locks de datos/servicios. |
+| `directorioRed()` | `$HOME/.local/share/hermes/network`, independiente del directorio de datos. |
 
-Se centralizó la resolución de las rutas de los archivos de datos mediante `data_paths.h`, utilizando el directorio `~/.local/share/hermes/data` como ubicación predeterminada.
+Los módulos usan estas funciones; configuración ya no se obtiene con `rutaDatos("config.json")`. El programa puede operar desde otro CWD manteniendo el mismo contexto de usuario/configuración.
 
-Para facilitar el desarrollo, se estableció un enlace simbólico entre el directorio de datos del usuario y la carpeta `hermes/src/hermes/data` del proyecto. De esta manera, los desarrolladores pueden visualizar y modificar los archivos JSON directamente desde el repositorio, mientras que Hermes utiliza la misma ubicación de almacenamiento al ejecutarse desde cualquier directorio.
+## Enlaces de desarrollo
 
-## Configuración para desarrolladores
+En una copia con Makefile, include y src junto al ejecutable, invocarlo sin argumentos actualiza los enlaces `config`, `data` y `network` al contexto efectivo. Git guarda sus destinos literales, por lo que cada instalación puede necesitar adaptarlos. Si una de esas rutas es un archivo/directorio real, se conserva y se informa el conflicto; la inicialización no lo sustituye silenciosamente.
 
-Los siguientes comandos permiten configurar el enlace simbólico en un entorno Linux o WSL. Cada desarrollador debe ejecutarlos desde su propio repositorio.
-
-### 1. Entrar al directorio del proyecto
-
-Desde la terminal, acceder al directorio que contiene el `Makefile` y la carpeta `data`:
+Desde la raíz del repositorio:
 
 ```bash
-cd ~/hermes/src/hermes
+make -C src/hermes hermes
+./src/hermes/hermes
+readlink src/hermes/config
+readlink src/hermes/data
+readlink src/hermes/network
 ```
 
-La ruta debe adaptarse a la ubicación real del repositorio de cada desarrollador.
+La invocación sin argumentos inicializa archivos del usuario y adapta enlaces. Para pruebas usar un contexto propio y revisar sus efectos; no hace falta configurar un mount bind ni migrar manualmente un directorio que ya es enlace.
 
-### 2. Crear el directorio persistente
+## Verificación
 
-```bash
-mkdir -p "$HOME/.local/share/hermes/data"
-```
+Usar el binario por ruta absoluta desde dos directorios, con el mismo HOME/XDG y directorio de datos. Crear, consultar y cancelar un trabajo propio y comprobar que opera sobre el mismo jobs.json. TC-013 verifica rutas/configuración y TC-014 construcción/instalación de usuario. No se añade una ejecución nueva al actualizar este documento.
 
-### 3. Copiar los datos existentes
-
-Para conservar los archivos que ya se encuentran en el proyecto, ejecutar:
-
-```bash
-cp -an data/. "$HOME/.local/share/hermes/data/"
-```
-
-La opción `-n` evita sobrescribir archivos existentes en el destino.
-
-### 4. Crear el enlace simbólico
-
-Si `data` todavía es un directorio normal y no existe una copia de seguridad con el nombre `data.backup`, ejecutar:
-
-```bash
-mv data data.backup
-ln -s "$HOME/.local/share/hermes/data" data
-```
-
-Si `data` ya es un enlace simbólico, no es necesario repetir este paso.
-
-### 5. Verificar el enlace
-
-```bash
-ls -ld data
-readlink -f data
-ls -la data
-```
-
-La ruta resuelta debe apuntar al directorio:
-
-```text
-$HOME/.local/share/hermes/data
-```
-
-Dentro de `data` Hermes crea y mantiene `jobs.json`, `config.json`, `config.lock`, `jobs.lock` y `scheduler.lock`. `jobs.json` guarda los Jobs; `config.json` configura `trabajos_maximos` (de 1 a 64, predeterminado 5), que se actualiza con `hermes configmax <N>`; `config.lock` coordina sus cambios; `jobs.lock` coordina las escrituras de Jobs; y `scheduler.lock` evita iniciar más de un scheduler a la vez. Los cambios de concurrencia se aplican al iniciar el scheduler. Para aplicar uno a un daemon ya activo, ejecuta `hermes clean scheduler`; esto interrumpe los Jobs que estén ejecutándose. No borres los archivos de bloqueo.
-
-## Configuración del código fuente
-
-Los módulos que utilizan los archivos JSON deben incluir `data_paths.h` y resolver las rutas mediante la función compartida.
-
-En `job.cpp`:
-
-```cpp
-const string archivoJobs = hermes::rutaDatos("jobs.json");
-const string archivoConfiguracion =
-    hermes::rutaDatos("config.json");
-```
-
-En `filter.cpp` y `cancel.cpp`:
-
-```cpp
-const string archivoJobs = hermes::rutaDatos("jobs.json");
-```
-
-También se debe incluir el encabezado:
-
-```cpp
-#include "data_paths.h"
-```
-
-El Makefile debe conservar la opción `-Iinclude` para permitir que el compilador encuentre el encabezado.
-
-## Instalación y verificación
-
-Una vez configurados los archivos y modificados los módulos, recompilar e instalar Hermes:
-
-```bash
-make clean
-make
-make install
-```
-
-Para verificar que el ejecutable funciona fuera del directorio del proyecto:
-
-```bash
-cd /tmp
-
-hermes --version
-hermes job sleep 30
-hermes filter status RUNNING
-```
-
-La cancelación debe probarse utilizando el identificador real de un trabajo que se encuentre ejecutándose:
-
-```bash
-hermes cancel ID
-```
-
-Sustituir `ID` por el identificador correspondiente.
-
-Finalmente, revisar el archivo de persistencia:
-
-```bash
-cat "$HOME/.local/share/hermes/data/jobs.json"
-```
-
-Los cambios realizados por Hermes en `$HOME/.local/share/hermes/data/jobs.json` también son visibles en `hermes/src/hermes/data/jobs.json` a través del enlace simbólico.
-
-## Verificación de la solución
-
-| Prueba | Resultado esperado |
-|---|---|
-| Ejecutar `hermes job sleep 30` desde el directorio del proyecto | El trabajo se registra y comienza a ejecutarse |
-| Ejecutar `hermes job sleep 30` desde otra ubicación | El trabajo se registra sin depender del directorio actual |
-| Ejecutar `hermes filter` desde otra ubicación | Se consultan los mismos datos persistentes |
-| Ejecutar `hermes cancel ID` desde otra ubicación | Se intenta cancelar el trabajo correspondiente |
-| Revisar `$HOME/.local/share/hermes/data/jobs.json` o `hermes/src/hermes/data/jobs.json` | Se observan los mismos cambios gracias al enlace simbólico |
-| Reiniciar la terminal o WSL | El enlace simbólico continúa disponible |
-
-## Resultado esperado
-
-Hermes puede ejecutarse desde cualquier directorio, siempre que esté correctamente instalado y que los módulos utilicen las rutas centralizadas. Los datos se conservan en `$HOME/.local/share/hermes/data`, mientras que los desarrolladores pueden visualizarlos directamente desde `hermes/src/hermes/data`, que es un enlace simbólico a la ruta persistente.
-
-La configuración no requiere montar directorios mediante `sudo mount --bind`, ni modificar los permisos para permitir el acceso a otros usuarios. Cada desarrollador configura su propio directorio de datos y su enlace simbólico.
-
-**Nota:** la ejecución satisfactoria de todas las pruebas debe confirmarse en el entorno de cada desarrollador antes de considerar la solución completamente verificada.
+La configuración de workers y cola se guarda con configmax; el pool cambia al iniciar el scheduler. `clean scheduler` interrumpe explícitamente Jobs en ejecución y conserva pendientes; no borrar locks para aplicar configuración.

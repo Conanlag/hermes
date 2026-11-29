@@ -1,6 +1,6 @@
-# ERR-01 Hermes job solo se puede ejecutar y cancelar en la ruta relativa del proyecto: 
+# ERR-01 Hermes job solo se puede ejecutar y cancelar en la ruta relativa del proyecto:
 
-## Contexto: 
+## Contexto:
 Al estar en la ruta `hermes/src/hermes` podemos ejecutar compilar el proyecto. mediante el comando `make install` podemos ejecutar en cualquier parte del sistema el comando hermes por ejemplo `hermes --version,` `hermes filter` sin embargo, si ejecutamos `hermes job` o `hermes cancel`
 fuera de `hermes/src/hermes` tendremos problemas en ejecutar el proceso pedido..
 
@@ -34,4 +34,4 @@ ayudara a ver los datos de jobs.json pero esto no puede ser posible para el usua
 
 ## Estado actual
 
-La ubicación persistente vigente es `$HOME/.local/share/hermes/data/`. En el árbol del proyecto, `src/hermes/data` es un enlace simbólico a ese directorio. Ahí Hermes mantiene `jobs.json`, `config.json`, `jobs.lock` y `scheduler.lock`; sus funciones se explican en la guía técnica de [Estructura del proyecto](../../2-Nucleo%20del%20proyecto/Estructura%20del%20proyecto.md#directorio-de-datos-persistentes).
+El programa resuelve datos con `directorio_datos` válido o `$HOME/.local/share/hermes/data`; `src/hermes/data` es un enlace de desarrollo. Configuración está en `$XDG_CONFIG_HOME/hermes` si es absoluto o `$HOME/.config/hermes`; red en `$HOME/.local/share/hermes/network`. Estas rutas son independientes del CWD. Ver [SOL-01](../SOL-LIST/SOL-01.md) y [Estructura del proyecto](../../2-Nucleo%20del%20proyecto/Estructura%20del%20proyecto.md#enlaces-simbólicos-y-rutas-del-usuario).

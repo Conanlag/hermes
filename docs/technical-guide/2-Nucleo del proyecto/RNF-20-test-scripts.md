@@ -2,142 +2,33 @@
 
 ## Descripción
 
-Se implementó un sistema de pruebas automatizadas para verificar el funcionamiento de Hermes de manera rápida y reproducible.
+La verificación ejecutable de Hermes está en `verif/scripts/`, mediante scripts Bash por caso. Las fichas están en `verif/test-cases/` y las salidas conservadas en `verif/results/`. El Makefile actual no define un objetivo `test` ni utiliza un archivo `tests/test.sh`.
 
-Las pruebas se encuentran en el directorio `tests/` y permiten comprobar diferentes funcionalidades del sistema sin necesidad de realizar las verificaciones manualmente.
+## Construcción y ejecución
 
-La ejecución de todas las pruebas se realiza mediante un único comando:
-
-```bash
-make test
-```
-
----
-
-## Objetivo
-
-El objetivo es automatizar la validación de las principales funcionalidades de Hermes y detectar errores de manera temprana.
-
-Las pruebas verifican:
-
-* Generación correcta del ejecutable.
-* Ejecución del comando `--version`.
-* Creación y ejecución de Jobs.
-* Finalización correcta de procesos.
-* Manejo de programas inexistentes.
-* Cancelación de procesos en ejecución.
-* Filtrado de Jobs.
-* Estados finales de los Jobs.
-
-Cada prueba muestra su resultado en la terminal mediante:
-
-```text
-[PASS]
-```
-
-cuando la prueba es exitosa, y:
-
-```text
-[FAIL]
-```
-
-cuando se produce un error.
-
-Al finalizar, el script devuelve un código de salida `0` si todas las pruebas fueron exitosas. Si alguna prueba falla, devuelve `1`.
-
----
-
-## Estructura del módulo
-
-Las pruebas automatizadas se encuentran organizadas de la siguiente manera:
-
-```text
-hermes/
-├── Makefile
-├── data/ -> $HOME/.local/share/hermes/data/
-├── include/
-├── src/
-└── tests/
-    └── test.sh
-```
-
-El archivo `test.sh` contiene el conjunto de pruebas automatizadas y las funciones necesarias para ejecutarlas y comprobar sus resultados.
-
-El enlace `data/` permite que las pruebas y el código del repositorio accedan a la persistencia real de Hermes, ubicada en `$HOME/.local/share/hermes/data/`. Ahí se encuentran `jobs.json`, `config.json`, `jobs.lock` y `scheduler.lock`.
-
-Antes de ejecutar las pruebas por primera vez, es necesario otorgar permiso de ejecución al script mediante:
+Desde la raíz del repositorio, compilar el objetivo del binario y ejecutar el caso seleccionado:
 
 ```bash
-chmod +x tests/test.sh
+make -C src/hermes hermes
+bash verif/scripts/TC-013.sh
 ```
 
-El comando `chmod +x` agrega el permiso de ejecución al archivo `test.sh`, permitiendo que Linux pueda ejecutarlo directamente.
+El objetivo `hermes` compila sin la inicialización adicional de la regla `all`. Algunos scripts realizan su propia construcción; revisar sus precondiciones antes de ejecutarlos.
 
-Después de otorgar el permiso, las pruebas pueden ejecutarse con:
+El catálogo de estudio comprende TC-001 a TC-024; no se localizaron scripts TC-009 ni TC-012. La [guía de scripts](../../../verif/scripts/README.md) y las [fichas](../../../verif/test-cases/test-cases.md) describen los escenarios. No se exige otorgar permiso de ejecución cuando se invoca el script mediante `bash`.
 
-```bash
-make test
-```
+## Aislamiento y efectos
 
-El `Makefile` contiene el objetivo encargado de ejecutar las pruebas:
+Las rutas del programa se resuelven por HOME, XDG y configuración de datos. Los casos deben preparar su contexto propio y cerrar solo sus servicios y Jobs. Un enlace de desarrollo apunta a datos reales del usuario; no es un fixture aislado por sí mismo.
 
-```makefile
-test: $(TARGET)
-	@./tests/test.sh
-```
+Revisar especialmente los scripts históricos: TC-016 emplea limpieza por patrones de procesos y TC-017 usa archivos temporales compartidos; ambos pueden compilar e inicializar enlaces. No se afirma que todo el arnés esté aislado únicamente porque usa un HOME temporal. En red, comprobar puerto, interfaz y propiedad del servicio antes de modificarlo.
 
-De esta manera, `make test` primero compila el ejecutable `hermes` y posteriormente ejecuta el script `test.sh`.
+## Resultados y evidencia
 
-El permiso de ejecución del script solamente necesita configurarse una vez, siempre que el archivo conserve dicho permiso.
+Registrar comando, commit/árbol, binario, entorno, código de salida y aserciones. Distinguir salida de la prueba, retorno del CLI y código del Job. TC-010 puede devolver 3 por cobertura parcial según modo; su revisión conjunta local/LAN conserva esos resultados y no demuestra VPN.
 
----
+Los scripts antiguos pueden guardar logs y los más recientes documentos acumulativos; consultar la ruta real en cada script. `results_TC-016.md` y `results_TC-017.md` conservan escenarios históricos distintos de sus scripts actuales y están identificados como tales. Un PASS de otra versión no acredita la ejecución actual.
 
-## Definición de los estados
+## Implementación y límites
 
-Las pruebas automatizadas utilizan los estados definidos para los Jobs de Hermes:
-
-| Estado      | Descripción                                                                          |
-| ----------- | ------------------------------------------------------------------------------------ |
-| `QUEUED`    | El Job fue creado y está esperando iniciar su ejecución.                             |
-| `RUNNING`   | El proceso asociado al Job se encuentra ejecutándose.                                |
-| `SUCCEEDED` | El proceso terminó correctamente con código de salida `0`.                           |
-| `FAILED`    | El proceso terminó con un código de salida diferente de `0` o no pudo ejecutarse.    |
-| `CANCELED`  | El Job recibió una solicitud de cancelación mientras el proceso estaba ejecutándose. |
-
-Las pruebas comprueban diferentes transiciones de estado. Por ejemplo, para una ejecución correcta:
-
-```text
-QUEUED → RUNNING → SUCCEEDED
-```
-
-Para un proceso que no puede ejecutarse:
-
-```text
-QUEUED → RUNNING → FAILED
-```
-
-Y para un proceso cancelado:
-
-```text
-QUEUED → RUNNING → CANCELED
-```
-
-En particular, la prueba de cancelación utiliza un proceso de larga duración:
-
-```bash
-hermes job sleep 10
-```
-
-La prueba espera aproximadamente dos segundos y posteriormente solicita su cancelación:
-
-```bash
-hermes cancel <job_id>
-```
-
-Finalmente, verifica que el Job termine con el estado:
-
-```text
-CANCELED
-```
-
-Esto permite comprobar que Hermes puede cancelar un proceso real mientras todavía se encuentra en ejecución, en lugar de solicitar la cancelación después de que el proceso haya terminado.
+[Makefile](../../../src/hermes/Makefile) define construcción e instalación. [TC-014.sh](../../../verif/scripts/TC-014.sh) verifica dos clones del mismo commit e instalación de usuario; no incluye cambios locales sin confirmar. La actualización de esta descripción no añade pruebas ni acredita escenarios faltantes.
