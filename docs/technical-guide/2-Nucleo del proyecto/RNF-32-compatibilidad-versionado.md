@@ -28,7 +28,8 @@ rechaza `version` ausente, no entera o distinta de la constante actual.
 
 - [protocol.cpp](../../../src/hermes/src/network/protocol.cpp) valida y genera la versión.
 - [client.cpp](../../../src/hermes/src/network/client.cpp) valida la respuesta.
-- [TC-039](../../../verif/test-cases/TC-039.md) incluye `UNSUPPORTED_VERSION`.
+- [TC-023](../../../verif/test-cases/TC-023.md) comprueba v1, versiones distintas, valores ausentes/no enteros y continuidad del servidor.
+- [TC-039](../../../verif/test-cases/TC-039.md) incluye una regresión de `UNSUPPORTED_VERSION`.
 - [TC-041](../../../verif/test-cases/TC-041.md) valida respuestas incompatibles.
 
-**Estado: CUMPLE.**
+La cobertura de TC-023 se ejecutó en WSL el 2026-11-29 con código 0; el resultado acumulativo está en [results_TC-023.md](../../../verif/results/results_TC-023.md).

@@ -2,11 +2,13 @@
 #include "storage.h"
 #include "timestamp.h"
 #include "event_log.h"
+#include "data_paths.h"
 #include <functional>
 #include <thread>
 #include <chrono>
 #include <cstdint>
 #include <climits>
+#include <filesystem>
 
 #include <stdexcept>
 #include <string>
@@ -96,6 +98,7 @@ Job crearJob(
     nuevo.request_id = requestId;
 
     bool solicitudExistente = false;
+    bool schedulerEnCierre = false;
     bool colaLlena = false;
     size_t trabajosActivos = 0;
     size_t trabajosEnEspera = 0;
@@ -150,6 +153,21 @@ Job crearJob(
             return false;
         }
 
+        // This transaction holds jobs.lock, serializing admission with shutdown.
+        std::error_code errorEstadoCierre;
+        if (std::filesystem::exists(
+                hermes::rutaDatos("scheduler.stopping"),
+                errorEstadoCierre)) {
+            schedulerEnCierre = true;
+            return false;
+        }
+        if (errorEstadoCierre) {
+            throw runtime_error(
+                "No se pudo comprobar si el scheduler está cerrándose: " +
+                errorEstadoCierre.message()
+            );
+        }
+
         for (const auto& item : jobs) {
             if (!item.contains("status") || !item["status"].is_string()) {
                 continue;
@@ -193,6 +211,12 @@ Job crearJob(
         jobs.push_back(item);
         return true;
     });
+
+    if (schedulerEnCierre) {
+        throw runtime_error(
+            "El scheduler está cerrándose; no se aceptan nuevos trabajos"
+        );
+    }
 
     if (colaLlena) {
         nlohmann::json contexto;
