@@ -207,6 +207,7 @@ int iniciarServidorRed() {
                 if (errno == EINTR) continue;
                 fallo("poll");
             }
+            if (detener) break;
             if (eventos[0].revents & (POLLERR | POLLHUP | POLLNVAL))
                 throw std::runtime_error("Error en el socket de escucha");
             auto responder = [](Cliente& cliente, std::string respuesta) {
@@ -290,7 +291,7 @@ int iniciarServidorRed() {
             // impide que una ráfaga encolada desborde la memoria.
             auto atenderPendientes = [&](Cliente& cliente) {
                 bool progreso = false;
-                while (!cliente.cerrado && cliente.salida.empty()) {
+                while (!detener && !cliente.cerrado && cliente.salida.empty()) {
                     const auto fin = cliente.entrada.find('\n');
                     if (fin == std::string::npos) {
                         // Mensaje incompleto: solo es un error si ya superó el
@@ -321,6 +322,7 @@ int iniciarServidorRed() {
                         progreso = true;
                         break;
                     }
+                    if (detener) break;
                     DetalleSolicitud detalle;
                     auto respuesta = procesarSolicitudRedDetallada(
                         cliente.entrada.substr(0, fin), cliente.identidad,
@@ -405,6 +407,7 @@ int iniciarServidorRed() {
                 return true;
             };
             for (std::size_t i = 0; i < clientes.size(); ++i) {
+                if (detener) break;
                 auto& cliente = *clientes[i];
                 const auto evento = eventos[i + 1].revents;
                 // Un fallo al atender a un cliente nunca puede terminar el
@@ -465,6 +468,7 @@ int iniciarServidorRed() {
                     cliente.cerrado = true;
                 }
             }
+            if (detener) break;
             for (const auto& cliente : clientes) registrar(*cliente);
             clientes.erase(std::remove_if(clientes.begin(), clientes.end(),
                 [](const auto& cliente) { return cliente->cerrado; }), clientes.end());

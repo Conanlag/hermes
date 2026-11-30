@@ -362,3 +362,120 @@ Resultado: 0
 
 Codigo de salida TC-011: 0
 ```
+
+## Ejecucion: 2026-11-29 22:00:56 -0600
+
+- Modo: local
+- Commit: a1522bf
+- Arbol: con cambios locales
+
+```text
+Escenario: predeterminados; destino 127.0.0.1:59615; config={"puerto": 59615, "trabajos_maximos": 1, "max_cola": 1}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.2: {'ok': True, 'request_id': 'tc011-127.0.0.2', 'result': {'message': 'pong'}, 'version': 1}
+PASS V1/AC1: interfaz predeterminada loopback y regla 127/8, con puerto aislado
+Escenario: ip-exacta; destino 127.0.0.1:36587; config={"puerto": 36587, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.2: cierre sin respuesta y ORIGEN_RECHAZADO
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: ip-exacta; destino 127.0.0.1:54357; config={"puerto": 54357, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1/32"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.2: cierre sin respuesta y ORIGEN_RECHAZADO
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+PASS V2/AC2: IP individual y /32 equivalentes; rechazo no termina el servicio
+Escenario: cidr-normalizado; destino 127.0.0.1:32807; config={"puerto": 32807, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.5/30"]}
+  origen 127.0.0.5: {'ok': True, 'request_id': 'tc011-127.0.0.5', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.1: cierre sin respuesta y ORIGEN_RECHAZADO
+  origen 127.0.0.5: {'ok': True, 'request_id': 'tc011-127.0.0.5', 'result': {'message': 'pong'}, 'version': 1}
+PASS V3/AC3: CIDR normaliza bits de host y aplica pertenencia
+Escenario: lista-deniega; destino 127.0.0.1:44313; config={"puerto": 44313, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": []}
+  origen 127.0.0.1: cierre sin respuesta y ORIGEN_RECHAZADO
+Escenario: lista-deniega; destino 127.0.0.1:49479; config={"puerto": 49479, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["10.0.0.0/8"]}
+  origen 127.0.0.1: cierre sin respuesta y ORIGEN_RECHAZADO
+PASS V4/AC4: lista vacia deniega todo; lista explicita reemplaza el valor local
+Escenario: espacio-valido; destino 127.0.0.1:43317; config={"puerto": 43317, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "10.0.0.0/8"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:56485; config={"puerto": 56485, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "172.16.0.0/12"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:55643; config={"puerto": 55643, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "192.168.0.0/16"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:47381; config={"puerto": 47381, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "100.64.0.0/10"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:37925; config={"puerto": 37925, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "10.2.3.4/24"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:34471; config={"puerto": 34471, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "172.31.255.255/32"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:47001; config={"puerto": 47001, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "192.168.255.255"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: espacio-valido; destino 127.0.0.1:52855; config={"puerto": 52855, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "100.127.255.255/32"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+PASS V5/AC5: 8 reglas privadas/VPN validas aceptadas por el servidor
+Escenario: reglas-invalidas; destino 127.0.0.1:59615; config={"puerto": 59615, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "127.0.0.0/33"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:41099; config={"puerto": 41099, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "127.0.0.0/-1"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:52647; config={"puerto": 52647, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "localhost"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:41227; config={"puerto": 41227, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "::1"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:55585; config={"puerto": 55585, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "127.0.0.1\u0000"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:48545; config={"puerto": 48545, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "0.0.0.0/0"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:49625; config={"puerto": 49625, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "0.1.2.3"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:58109; config={"puerto": 58109, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "203.0.113.1"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:48345; config={"puerto": 48345, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "203.0.113.0/24"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:53371; config={"puerto": 53371, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "169.254.1.1"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:40479; config={"puerto": 40479, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "224.0.0.1"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:58565; config={"puerto": 58565, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "255.255.255.255"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:37997; config={"puerto": 37997, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "10.0.0.0/7"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:35903; config={"puerto": 35903, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "172.16.0.0/11"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:37747; config={"puerto": 37747, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "100.63.255.255"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:45937; config={"puerto": 45937, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", "100.128.0.1"]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:36119; config={"puerto": 36119, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1", 42]}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:60927; config={"puerto": 60927, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": null}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:41025; config={"puerto": 41025, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": "127.0.0.1"}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+Escenario: reglas-invalidas; destino 127.0.0.1:52313; config={"puerto": 52313, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": {"red": "127/8"}}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: redes_permitidas inválida; corrija config.json antes de iniciar
+PASS V6/AC6: 20 listas invalidas abortan antes de escuchar, sin aceptar parcialmente
+Escenario: fallback-seguro; destino 127.0.0.1:58927; config={"puerto": 58927, "trabajos_maximos": 1, "max_cola": 1, "interfaz": "0.0.0.0"}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: fallback-seguro; destino 127.0.0.1:55937; config={"puerto": 55937, "trabajos_maximos": 1, "max_cola": 1, "interfaz": "203.0.113.1"}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: fallback-seguro; destino 127.0.0.1:42273; config={"puerto": 42273, "trabajos_maximos": 1, "max_cola": 1, "interfaz": "::1"}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+Escenario: fallback-seguro; destino 127.0.0.1:39293; config={"puerto": 39293, "trabajos_maximos": 1, "max_cola": 1, "interfaz": "localhost"}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+PASS V7/AC7: interfaz invalida o comodin vuelve solo a 127.0.0.1
+Escenario: reinicio; destino 127.0.0.1:48241; config={"puerto": 48241, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.1: cierre sin respuesta y ORIGEN_RECHAZADO
+PASS V8/AC8: las reglas cambian al reiniciar, no a mitad de la ejecucion
+Escenario: puerto-ocupado; destino 127.0.0.1:47199; config={"puerto": 47199, "trabajos_maximos": 1, "max_cola": 1}
+Escenario: interfaz-no-local; destino 127.0.0.1:40345; config={"puerto": 40345, "trabajos_maximos": 1, "max_cola": 1, "interfaz": "10.254.254.254"}
+  rechazo arranque: No se pudo iniciar o mantener Hermes Red: No se pudo escuchar en la interfaz y puerto configurados: Cannot assign requested address
+PASS V9/AC9: puerto ocupado y direccion privada no local fallan sin fallback de bind
+Escenario: red-no-es-permiso; destino 127.0.0.1:50213; config={"puerto": 50213, "trabajos_maximos": 1, "max_cola": 1, "redes_permitidas": ["127.0.0.1"]}
+  origen 127.0.0.1: {'ok': True, 'request_id': 'tc011-127.0.0.1', 'result': {'message': 'pong'}, 'version': 1}
+  origen 127.0.0.1: {'error': 'UNAUTHORIZED', 'ok': False, 'request_id': 'tc011-127.0.0.1', 'version': 1}
+PASS V10/AC10: origen permitido sin registro recibe pong pero no puede crear trabajos
+PASS V11/AC11: SIGTERM, wait, eventos de parada, schedulers y puertos liberados; sin huerfanos
+PASS: RF-20 RNF-12 RNF-13 TC-011 sin fallos.
+Resultado: 0
+
+Codigo de salida TC-011: 0
+```
