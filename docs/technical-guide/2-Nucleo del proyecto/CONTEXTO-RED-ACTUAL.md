@@ -868,6 +868,8 @@ servidor procese trabajos con su scheduler local, por lo que RNF-12 quedó obsol
 
 ### 6.10 Cobertura de verificación existente: estado real
 
+> **Actualización de alcance, 2026-12-01:** los hallazgos siguientes conservan la instantánea de la auditoría del merge `858e3b1`; no describen la cobertura vigente. Para resultados actuales deben consultarse la [matriz de trazabilidad](../../../verif/verification-plan/traceability-matrix.md) y el [índice de casos](../../../verif/test-cases/test-cases.md). En particular, [TC-024](../../../verif/test-cases/TC-024.md) ya ejercita servidor y scheduler reales, admisión local/TCP, conexiones FIN/RST y cierre. Se registraron AC1–AC6 PASS y código 0 con 202 y 1002 Jobs el 2026-12-01, manteniendo la tolerancia de 8192 KiB por proceso. La cobertura parcial y la ausencia de pruebas de red mencionadas abajo son hallazgos históricos.
+
 **Hallazgo principal: el subsistema de red no tiene ni una sola prueba automatizada.** La búsqueda en
 `verif/` de `red`, `network.json`, `redes_permitidas`, `UNAUTHORIZED`, `PROGRAM_NOT_ALLOWED`,
 `interfaz` o `puerto` no produce coincidencias dentro de `verif/` (solo aparecen en `docs/` y `src/`).

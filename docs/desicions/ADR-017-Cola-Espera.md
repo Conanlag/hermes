@@ -4,7 +4,7 @@
 
 RF-03 exige que el sistema mantenga una cola cuando no exista capacidad inmediata de ejecución. [ADR-008](ADR-008-Max-Queue.md) y [ADR-015](ADR-015-Config-Queue.md) hicieron que `trabajos_maximos` fijara a la vez el número de workers y la capacidad total de admisión, contando `QUEUED` y `RUNNING` de forma conjunta. Con esa política, el pool consume todos los cupos de admisión, por lo que un Job nunca puede permanecer en `QUEUED`: el excedente se rechaza antes de existir. Ese defecto es el Issue #102 y se materializa en el fallo de `TC-002`.
 
-La corrección no puede ser eliminar el rechazo: RF-23 y RF-25 exigen un rechazo explícito cuando la cola está saturada, y `TC-016`, `TC-023` y `TC-024` lo verifican.
+La corrección no puede ser eliminar el rechazo: RF-23 y RF-25 exigen un rechazo explícito cuando la cola está saturada, y `TC-016` y `TC-023` lo verifican. La versión vigente de `TC-024` mide liberación de recursos (RNF-33) y drena los lotes para evitar saturar la cola.
 
 ## Decisión
 

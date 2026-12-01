@@ -27,6 +27,9 @@
 #include <cstring>
 #include <cstdlib>
 #include <utility>
+#if defined(__GLIBC__)
+#include <malloc.h>
+#endif
 
 #include <fcntl.h>
 #include <sys/file.h>
@@ -49,7 +52,27 @@ struct TrabajoPendiente {
     string request_id;
 };
 
+void liberarMemoriaEnReposo();
+
 bool reservarTrabajo(TrabajoPendiente& trabajo) {
+    // mutexArranque serializa las reservas. La firma se toma ANTES de la
+    // transacción: si otro proceso publica durante la lectura, conservamos
+    // una firma vieja y volvemos a consultar, nunca ocultamos una admisión.
+    static bool colaVaciaConocida = false;
+    static struct stat firmaVacia{};
+    struct stat firmaActual{};
+    const bool hayFirma = stat(hermes::rutaDatos("jobs.json").c_str(), &firmaActual) == 0;
+    if (colaVaciaConocida && hayFirma &&
+        firmaActual.st_dev == firmaVacia.st_dev &&
+        firmaActual.st_ino == firmaVacia.st_ino &&
+        firmaActual.st_size == firmaVacia.st_size &&
+        firmaActual.st_mtim.tv_sec == firmaVacia.st_mtim.tv_sec &&
+        firmaActual.st_mtim.tv_nsec == firmaVacia.st_mtim.tv_nsec &&
+        firmaActual.st_ctim.tv_sec == firmaVacia.st_ctim.tv_sec &&
+        firmaActual.st_ctim.tv_nsec == firmaVacia.st_ctim.tv_nsec) {
+        return false;
+    }
+    colaVaciaConocida = false;
     unsigned int idReservado = 0;
     string programaReservado;
     vector<string> argumentosReservados;
@@ -100,6 +123,12 @@ bool reservarTrabajo(TrabajoPendiente& trabajo) {
     });
 
     if (!reservado) {
+        firmaVacia = firmaActual;
+        colaVaciaConocida = hayFirma;
+        // El JSON temporal de modificarJobsSeguros ya fue destruido. Se
+        // devuelve memoria solo al revisar una nueva versión vacía, no en
+        // cada despertar de cada worker.
+        liberarMemoriaEnReposo();
         return false;
     }
 
@@ -334,6 +363,7 @@ bool guardarPid(
     bool& hayIdentidad
 ) {
     bool cancelar = false;
+    string requestId;
 
     identidad = IdentidadProceso{};
     hayIdentidad = leerIdentidadProceso(pid, identidad);
@@ -352,6 +382,9 @@ bool guardarPid(
                     return false;
                 }
 
+                if (item.contains("request_id") && item["request_id"].is_string()) {
+                    requestId = item["request_id"].get<string>();
+                }
                 item["pid"] = static_cast<int>(pid);
 
                 if (hayIdentidad) {
@@ -397,20 +430,8 @@ bool guardarPid(
     {
         nlohmann::json ctxRunning;
         ctxRunning["pid"] = static_cast<int>(pid);
-        try {
-            json jobs = leerJobsSeguros();
-            for (const auto& item : jobs) {
-                if (item.contains("job_id") && item["job_id"] == id &&
-                    item.contains("request_id") && item["request_id"].is_string()) {
-                    const string rid = item["request_id"].get<string>();
-                    if (!rid.empty()) {
-                        ctxRunning["request_id"] = rid;
-                    }
-                    break;
-                }
-            }
-        } catch (...) {
-            // No bloquear el flujo si no se puede leer request_id
+        if (!requestId.empty()) {
+            ctxRunning["request_id"] = requestId;
         }
         hermes::EventLog::log_event(id, hermes::EventLevel::INFO, "Transición a RUNNING", ctxRunning);
     }
@@ -441,6 +462,7 @@ void finalizarTrabajo(
     bool fueExitoso = false;
     bool fueFallido = false;
     string mensajeDiagnostico;
+    string requestId;
 
     if (resultado.terminadoPorSenal) {
         string desc = resultado.descripcionSenal.empty() ? "señal desconocida" : resultado.descripcionSenal;
@@ -463,6 +485,9 @@ void finalizarTrabajo(
                 continue;
             }
 
+            if (item.contains("request_id") && item["request_id"].is_string()) {
+                requestId = item["request_id"].get<string>();
+            }
             bool cancelar =
                 item.contains("cancel_requested") &&
                 item["cancel_requested"].is_boolean() &&
@@ -496,37 +521,15 @@ void finalizarTrabajo(
         nlohmann::json ctxCanc;
         ctxCanc["estado_previo"] = "RUNNING";
         ctxCanc["exit_code"] = resultado.codigoSalida;
-        try {
-            json jobs = leerJobsSeguros();
-            for (const auto& item : jobs) {
-                if (item.contains("job_id") && item["job_id"] == id &&
-                    item.contains("request_id") && item["request_id"].is_string()) {
-                    const string rid = item["request_id"].get<string>();
-                    if (!rid.empty()) {
-                        ctxCanc["request_id"] = rid;
-                    }
-                    break;
-                }
-            }
-        } catch (...) {
+        if (!requestId.empty()) {
+            ctxCanc["request_id"] = requestId;
         }
         hermes::EventLog::log_event(id, hermes::EventLevel::INFO, "Cancelación exitosa", ctxCanc);
     } else if (fueExitoso) {
         nlohmann::json ctxOk;
         ctxOk["exit_code"] = resultado.codigoSalida;
-        try {
-            json jobs = leerJobsSeguros();
-            for (const auto& item : jobs) {
-                if (item.contains("job_id") && item["job_id"] == id &&
-                    item.contains("request_id") && item["request_id"].is_string()) {
-                    const string rid = item["request_id"].get<string>();
-                    if (!rid.empty()) {
-                        ctxOk["request_id"] = rid;
-                    }
-                    break;
-                }
-            }
-        } catch (...) {
+        if (!requestId.empty()) {
+            ctxOk["request_id"] = requestId;
         }
         hermes::EventLog::log_event(id, hermes::EventLevel::INFO, "Transición a SUCCEEDED", ctxOk);
     } else if (fueFallido) {
@@ -544,19 +547,8 @@ void finalizarTrabajo(
         if (!mensajeDiagnostico.empty()) {
             ctx["detalle"] = mensajeDiagnostico;
         }
-        try {
-            json jobs = leerJobsSeguros();
-            for (const auto& item : jobs) {
-                if (item.contains("job_id") && item["job_id"] == id &&
-                    item.contains("request_id") && item["request_id"].is_string()) {
-                    const string rid = item["request_id"].get<string>();
-                    if (!rid.empty()) {
-                        ctx["request_id"] = rid;
-                    }
-                    break;
-                }
-            }
-        } catch (...) {
+        if (!requestId.empty()) {
+            ctx["request_id"] = requestId;
         }
         hermes::EventLog::log_event(id, hermes::EventLevel::ERROR, "Transición a FAILED", ctx);
     }
@@ -681,6 +673,15 @@ std::mutex mutexArranque;
 std::mutex mutexActivos;
 std::condition_variable cvActivos;
 std::map<unsigned int, TrabajoActivo> activos;
+
+void liberarMemoriaEnReposo() {
+#if defined(__GLIBC__)
+    std::lock_guard<std::mutex> bloqueo(mutexActivos);
+    if (activos.empty()) {
+        malloc_trim(0);
+    }
+#endif
+}
 
 bool apagadoSolicitado = false;
 
@@ -913,6 +914,13 @@ void persistirInterrumpidosPorApagado(
 // supervisor dueño de los procesos entrega y escala las señales sin bloquear
 // el bucle TCP ni marcar CANCELED antes de recoger al hijo.
 void atenderCancelacionesRemotas(std::map<unsigned int, steady_clock::time_point>& plazos) {
+    {
+        std::lock_guard<std::mutex> bloqueo(mutexActivos);
+        if (activos.empty()) {
+            plazos.clear();
+            return;
+        }
+    }
     try {
         const json jobs = leerJobsSeguros();
         std::lock_guard<std::mutex> bloqueo(mutexActivos);
