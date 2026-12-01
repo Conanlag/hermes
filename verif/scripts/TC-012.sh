@@ -894,9 +894,22 @@ def ac14(puerto, e=None):
                 lote += sobre(rid, 'submit', {'programa': 'true', 'argumentos': []})
                 esperadas.append((rid, 'job'))
         s.sendall(lote)
+        pendiente = b''
+        def siguiente_linea(timeout=30.0):
+            nonlocal pendiente
+            s.settimeout(timeout)
+            while b'\n' not in pendiente:
+                parte = s.recv(4096)
+                if not parte:
+                    raise EOFError('EOF sin delimitador')
+                pendiente += parte
+                check(len(pendiente) <= 400000, 'La respuesta excede el tope de lectura')
+            linea, pendiente = pendiente.split(b'\n', 1)
+            return linea
+
         ids = set()
         for indice, (rid, tipo) in enumerate(esperadas, 1):
-            r = json.loads(leer_linea(s, 30)[0].decode('utf-8'))
+            r = json.loads(siguiente_linea(30).decode('utf-8'))
             check(r.get('ok') is True, f'AC14 respuesta {indice} rechazada: {r}')
             check(r.get('request_id') == rid,
                   f'AC14 orden FIFO roto en {indice}: {r.get("request_id")!r} != {rid!r}')
