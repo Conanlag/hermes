@@ -25,18 +25,16 @@ El cliente requiere una plataforma ligera para registrar, ejecutar, supervisar y
 | **Ingeniería** | Arturo | Alan | Revisa arquitectura, estándares de repositorio y los ADRs (Decisiones). |
 | **Desarrollo** | Todos | Revisión Cruzada | Implementación de código en ramas breves; los cambios se integran mediante revisión por otro integrante. |
 
-## Construcción Provisional:
-Actualmente estamos en los primeros pasos del proyecto. Elegimos Roles, Lenguaje de programacion y compilador, Distribucion objetivo
-Tambien el nombre formal que se utilizara para ejecutar comandos. Se dieron de alta Issues, Se contemplo un cronograma 
+## Construcción
 
-Breve descripcion del estado actual:
-- Lenguaje de programacion: C ++
-- Compilador: g++ atravez de Makefile
-- Distribucion: Ubuntu atravez de WSL 2
+- Lenguaje de programación: C++
+- Compilador: g++ mediante Makefile
+- Distribución: Ubuntu mediante WSL 2
 - Nombre formal: Hermes
 
-## Estado Actual del proyecto:
-Fase de inicio (Avance 00) - Línea base y estructura de repositorio
+## Estado actual del proyecto
+
+Estamos en la última etapa de red, centrada en la integración y verificación final de la comunicación cliente-servidor y de las operaciones remotas de envío, consulta, listado y cancelación de trabajos. Se están consolidando las pruebas, las evidencias y la documentación para el cierre de esta etapa.
 
 Tablon de tareas: 
 https://github.com/users/Conanlag/projects/1

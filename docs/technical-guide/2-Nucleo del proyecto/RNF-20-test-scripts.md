@@ -15,7 +15,7 @@ bash verif/scripts/TC-013.sh
 
 El objetivo `hermes` compila sin la inicialización adicional de la regla `all`. Algunos scripts realizan su propia construcción; revisar sus precondiciones antes de ejecutarlos.
 
-El catálogo de estudio comprende TC-001 a TC-024; no se localizaron scripts TC-009 ni TC-012. La [guía de scripts](../../../verif/scripts/README.md) y las [fichas](../../../verif/test-cases/test-cases.md) describen los escenarios. No se exige otorgar permiso de ejecución cuando se invoca el script mediante `bash`.
+El catálogo vigente comprende los scripts TC-001 a TC-024, incluidos TC-009 y TC-012. La [guía de scripts](../../../verif/scripts/README.md) y las [fichas](../../../verif/test-cases/test-cases.md) describen los escenarios. No se exige otorgar permiso de ejecución cuando se invoca el script mediante `bash`.
 
 ## Aislamiento y efectos
 
@@ -32,3 +32,10 @@ Los scripts antiguos pueden guardar logs y los más recientes documentos acumula
 ## Implementación y límites
 
 [Makefile](../../../src/hermes/Makefile) define construcción e instalación. [TC-014.sh](../../../verif/scripts/TC-014.sh) verifica dos clones del mismo commit e instalación de usuario; no incluye cambios locales sin confirmar. La actualización de esta descripción no añade pruebas ni acredita escenarios faltantes.
+
+## Evidencia de inspección documental
+
+Fecha: 2026-11-30. Árbol base: `707690b2532e08d429abdbd7f1997763f5e41bab`.
+Entorno: Linux WSL2 `6.6.87.2-microsoft-standard-WSL2`, glibc 2.39, UID 1000, Python 3.15.2 y g++ 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1).
+
+Resultado de inspección: **PASS**. El repositorio contiene TC-001 a TC-024 en `verif/scripts/`, con fichas y evidencias por caso. Existen resultados acumulativos de integración local, red, recuperación, concurrencia y estrés. Esto acredita la existencia y trazabilidad de la automatización, no que toda la suite se haya ejecutado nuevamente. Las referencias históricas de la documentación técnica no agregan scripts al catálogo vigente.

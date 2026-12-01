@@ -35,6 +35,7 @@ trap cleanup EXIT
 exec > >(tee -a "$EVIDENCIA") 2>&1
 python3 -u - "$REPO" "$TEST_ROOT" "${1:-100}" "$#" <<'PY'
 from concurrent.futures import ThreadPoolExecutor
+from collections import deque
 import fcntl
 import json
 import os
@@ -150,6 +151,7 @@ def stable(base=None):
     previous=None
     count=0
     result=None
+    history=deque(maxlen=20)
     def sample():
         nonlocal previous,count,result
         check(server.poll() is None,'Servidor termino durante carga')
@@ -158,13 +160,29 @@ def stable(base=None):
         desired=all(s['children']==0 for s in result.values())
         if base is not None:
             desired=desired and all((s['fds'],s['sockets'])==(base[name]['fds'],base[name]['sockets']) for name,s in result.items())
+            # El reposo debe cumplir tambien RNF-33 en memoria; permitir que
+            # el servicio libere paginas dentro del mismo plazo de 15 s.
+            desired=desired and all(s['rss']-base[name]['rss']<=TOLERANCE for name,s in result.items())
+        history.append(result)
         count=count+1 if desired and shape==previous else (1 if desired else 0)
         previous=shape
         return count>=5
     try:
         wait_for(sample,'Recursos no regresaron a reposo',15)
     except AssertionError as exc:
-        raise AssertionError(f'{exc}; base={base}; observado={result}') from exc
+        print('Ultimas muestras de reposo:',json.dumps(list(history)),flush=True)
+        for name,pid in (('servidor',server.pid),('scheduler',scheduler)):
+            targets={}
+            try:
+                for fd in Path(f'/proc/{pid}/fd').iterdir():
+                    try:
+                        targets[fd.name]=os.readlink(fd)
+                    except FileNotFoundError:
+                        pass
+            except OSError as detail:
+                targets['error']=str(detail)
+            print(f'Descriptores {name}:',json.dumps(targets),flush=True)
+        raise AssertionError(f'{exc}; limite RSS=base+{TOLERANCE} KiB; base={base}; observado={result}') from exc
     return result
 
 def jobs():

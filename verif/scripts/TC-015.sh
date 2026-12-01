@@ -18,8 +18,8 @@ RESULTS_MD="$REPO/verif/results/results_TC-015.md"
 } > "$RESULTS_MD"
 exec > >(tee -a "$LOG" "$RESULTS_MD") 2>&1
 
-# Paso 1: Compilación limpia antes de aislar HOME para conservar symlinks de desarrollo
-if ! (make clean && make > /dev/null); then
+# Paso 1: Compilar sin ejecutar la inicialización del objetivo all.
+if ! (make clean && make hermes > /dev/null); then
     echo "Paso 1 FAIL (error de compilación)"
     printf '```\n' >> "$RESULTS_MD"
     exit 1
@@ -31,6 +31,7 @@ echo "Paso 1 OK (compilación limpia)"
 # los datos reales ni depende de los symlinks de src/hermes.
 TEST_HOME="$(mktemp -d)"
 export HOME="$TEST_HOME"
+export XDG_CONFIG_HOME="$TEST_HOME/.config"
 DATA="$HOME/.local/share/hermes/data/jobs.json"
 LOCK="$HOME/.local/share/hermes/data/scheduler.lock"
 
