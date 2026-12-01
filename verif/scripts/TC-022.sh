@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# TC-022: recuperación después de reinicio (RF-13).
+# TC-022: Interrupción durante persistencia y recuperación fail-closed (RNF-28, RNF-31).
 #
 # Cubre los casos (a)-(i) de la sección 2.6 del diseño de RF-13:
 #   (a) SIGTERM al demonio con un Job activo -> el coordinador de apagado
@@ -294,8 +294,9 @@ disparar_recuperacion() {
     "$HERMES" filter status QUEUED >/dev/null 2>&1 || true
 }
 
-if [[ ! -x "$HERMES" ]]; then
-    echo "FAIL: no existe $HERMES. Compila Hermes antes de ejecutar la prueba."
+echo "== Compilando Hermes (incremental) =="
+if ! make -C "$REPO/src/hermes"; then
+    echo "FAIL: error al compilar Hermes en $REPO/src/hermes."
     exit 1
 fi
 
@@ -861,7 +862,16 @@ else
     if [[ -z "$DEMONIO_FD" ]]; then
         fallo "(F1) no se encontró el demonio."
     else
-        if readlink "/proc/$DEMONIO_FD/fd/"* 2>/dev/null | grep -qx "$LOCK"; then
+        TIENE_LOCK=0
+        for descriptor in /proc/"$DEMONIO_FD"/fd/*; do
+            [[ -e "$descriptor" ]] || continue
+            destino="$(readlink "$descriptor" 2>/dev/null || true)"
+            if [[ "$destino" == "$LOCK" ]]; then
+                TIENE_LOCK=1
+                break
+            fi
+        done
+        if (( TIENE_LOCK == 1 )); then
             ok "(F1) el demonio sí conserva scheduler.lock."
         else
             fallo "(F1) el demonio no conserva scheduler.lock."
