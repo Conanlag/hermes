@@ -67,3 +67,10 @@ Criterio: la sintaxis visible en la documentación debe coincidir con las ramas 
 - La documentación debe priorizar claridad de uso, validaciones y casos de error sobre detalle de implementación interna.
 
 ---
+
+## Evidencia de inspección documental
+
+Fecha: 2026-11-30. Árbol base: `707690b2532e08d429abdbd7f1997763f5e41bab`.
+Entorno: Linux WSL2 `6.6.87.2-microsoft-standard-WSL2`, glibc 2.39, UID 1000, Python 3.15.2 y g++ 13.3.0 (Ubuntu 13.3.0-6ubuntu2~24.04.1).
+
+Resultado de inspección: **PASS**. Se contrastaron `help.cpp`, las ramas de `main.cpp`, los tipos y funciones de `include/`, la guía de usuario y la documentación técnica RNF-18. La ayuda enumera los comandos actuales, filtros, estados, ejemplos y códigos. El contrato C++ se conserva en cabeceras separadas.
