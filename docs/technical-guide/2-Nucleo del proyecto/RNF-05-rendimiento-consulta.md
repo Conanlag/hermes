@@ -12,7 +12,7 @@ Rendimiento.
 
 - Con 100 o más Jobs almacenados, la consulta devuelve sus resultados en menos de `1.0 s`.
 - La consulta no modifica el historial persistido.
-- La prueba automatizada usa un fixture de 519 Jobs, por lo que también ejercita un volumen mayor al mínimo.
+- La evidencia debe identificar el tipo de consulta medido: programa no acredita automáticamente el tiempo de consulta por estado.
 
 ## Verificación
 
@@ -29,7 +29,9 @@ La salida de `hermes filter programa echo` debe incluir al menos 100 Jobs. La pr
 
 ## Evidencia
 
-La ejecución de TC-004 del 2026-10-30 consultó 100 Jobs en `0.013 s`, por debajo del umbral de `1.0 s`. La evidencia se conserva en [tc004.log](../../../verif/results/tc004.log). Las mediciones anteriores con un fixture de 519 registros están archivadas en [results_TC-018.md](../../../verif/results/results_TC-018.md); la trazabilidad vigente de RNF-05 corresponde a TC-004.
+La matriz conserva una medición histórica de TC-004 del 2026-10-30: 100 Jobs consultados por programa en 0.013 s. El archivo `verif/results/tc004.log` no está presente en esta copia; para acreditar el árbol vigente debe ejecutarse el caso y conservar salida, código y entorno.
+
+El [script TC-004](../../../verif/scripts/TC-004.sh) mide filtro por programa. TC-018 actual y sus resultados corresponden a idempotencia, por lo que no se citan como medición de rendimiento. El criterio de consulta por estado sigue pendiente de evidencia específica; esta actualización no cambia la métrica ni implementa una prueba nueva.
 
 ## Módulos o componentes afectados
 

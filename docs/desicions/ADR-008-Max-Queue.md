@@ -1,41 +1,24 @@
-# ADR-008: Capacidad máxima de cola y respuesta ante saturación
+# ADR-008: Capacidad de admisión y respuesta ante saturación
 
 ## Contexto
 
-Hermes necesita establecer un límite para la cantidad de Jobs que pueden permanecer dentro del sistema de procesamiento.
-
-La capacidad máxima se configura con `trabajos_maximos` en `config.json` (predeterminado: **5**, rango: **1–64**). Para este límite se cuentan los Jobs en `QUEUED` y `RUNNING`; los registros terminales no ocupan capacidad.
+Hermes debe limitar los trabajos admitidos y rechazar el excedente explícitamente sin perder los ya aceptados. La relación inicial entre capacidad y workers fue ampliada por ADR-017.
 
 ## Decisión
 
-`trabajos_maximos` establece tanto el número de workers como la capacidad total de Jobs activos aceptados. La admisión cuenta `QUEUED` y `RUNNING` de forma conjunta.
+La capacidad total vigente es `trabajos_maximos + max_cola`. Se cuentan conjuntamente los Jobs `QUEUED` y `RUNNING`; los terminales no consumen capacidad activa. `trabajos_maximos` dimensiona los workers (1–64, predeterminado 5) y `max_cola` agrega cupos de espera (0–256, predeterminado 0).
 
-Cuando se alcanza el límite, una solicitud nueva se rechaza inmediatamente con un mensaje explícito y código de salida distinto de cero. No se crea un registro para la solicitud rechazada. La comprobación y el registro se realizan bajo el mismo bloqueo de almacenamiento, por lo que solicitudes concurrentes no pueden sobrepasar el límite.
+La comprobación y creación ocurren dentro de `modificarJobsSeguros()`. Si la capacidad está ocupada, se rechaza sin añadir registro y se registra WARN con motivo, ocupación y límites. Una clave `request_id` repetida con programa/argumentos iguales devuelve el Job existente antes de comprobar capacidad, sin consumir otro cupo.
 
-Cuando un Job pasa a un estado terminal, libera capacidad para solicitudes posteriores. Una repetición con el mismo `request_id` y el mismo programa/argumentos devuelve el Job ya existente, incluso si la cola está llena; no consume capacidad adicional.
+Ejemplo: con 3 workers y 1 cupo, tres trabajos pueden estar RUNNING y uno QUEUED; una nueva solicitud se rechaza mientras sigan activos. Con `max_cola=0`, el límite total vuelve a ser `trabajos_maximos`.
 
-Ejemplo:
-
-```text
-Capacidad: 5
-Jobs 1–5 → QUEUED o RUNNING (5 activos en total)
-Solicitud nueva → RECHAZADA (cola llena)
-```
-
-Cuando finalice el Job 1:
-
-```text
-Job 1 → SUCCEEDED
-Quedan 4 Jobs activos; una solicitud nueva → aceptada
-```
-
-El límite de admisión usa la configuración existente de workers para evitar introducir dos capacidades configurables que puedan contradecirse. El número de workers determina cuántos Jobs pueden ejecutarse a la vez; `trabajos_maximos` también acota los trabajos admitidos, incluidos los que esperan.
+[ADR-017](ADR-017-Cola-Espera.md) sustituye la fórmula inicial de esta decisión; el rechazo explícito y la admisión atómica se mantienen.
 
 ## Justificación
 
-| Justificación     | El límite evita acumulación ilimitada y el rechazo explícito permite al cliente reintentar sin mantener una solicitud bloqueada. |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Alternativas      | No establecer un límite; aceptar trabajos ilimitadamente; esperar hasta que haya espacio.                                             |
-| Consecuencias     | Los solicitantes reciben un error explícito al llenarse la capacidad; una finalización permite aceptar solicitudes posteriores.      |
-| Riesgos           | El cliente debe interpretar el rechazo y decidir cuándo reintentar.                                                                   |
-| Evidencia técnica | La admisión cuenta trabajos `QUEUED` y `RUNNING` dentro de la transacción protegida de almacenamiento y rechaza sin añadir una fila.   |
+| Justificación | Un límite explícito acota carga y permite reintentos sin retener indefinidamente al solicitante. |
+| --- | --- |
+| Alternativas | Admitir ilimitadamente o bloquear la solicitud hasta liberar capacidad. |
+| Consecuencias | Un Job terminal libera capacidad; el solicitante distingue rechazo de admisión de fallo posterior de ejecución. |
+| Riesgos | Un cupo de espera grande eleva latencia; un conteo fuera del bloqueo permitiría sobre-admisión. |
+| Evidencia técnica | [job.cpp](../../src/hermes/src/job/job.cpp), [config.h](../../src/hermes/include/config.h), [TC-002](../../verif/test-cases/TC-002.md) y [TC-023.sh](../../verif/scripts/TC-023.sh). |

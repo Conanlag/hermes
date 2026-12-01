@@ -16,9 +16,11 @@ exec > >(tee -a "$LOG") 2>&1
 
 TEST_HOME="$(mktemp -d)"
 export HOME="$TEST_HOME"
+# Aislar también la configuración aunque el entorno herede XDG_CONFIG_HOME.
+export XDG_CONFIG_HOME="$TEST_HOME/.config"
 DATA_DIR="$HOME/.local/share/hermes/data"
 DATA="$DATA_DIR/jobs.json"
-CONFIG_FILE="$DATA_DIR/config.json"
+CONFIG_FILE="$XDG_CONFIG_HOME/hermes/config.json"
 LOCK="$DATA_DIR/scheduler.lock"
 
 # Límite de concurrencia (workers) y cupos de espera (QUEUED).
@@ -29,7 +31,7 @@ DURACION=10
 
 find_scheduler_pid() {
     local descriptor target process_path
-    for descriptor in /proc/[0-9]*/fd/*; do
+    for descriptor in /proc/[0-9]/fd/; do
         [[ -e "$descriptor" ]] || continue
         target="$(readlink "$descriptor" 2>/dev/null || true)"
         if [[ "$target" == "$LOCK" ]]; then
@@ -91,7 +93,7 @@ fi
 echo "Paso 1 OK (compilación limpia y ejecutable actualizado)"
 
 # Paso 2: forzar la configuración del escenario
-mkdir -p "$DATA_DIR"
+mkdir -p "$DATA_DIR" "$(dirname "$CONFIG_FILE")"
 cat <<EOF > "$CONFIG_FILE"
 {
   "trabajos_maximos": $LIMITE,

@@ -2,30 +2,25 @@
 
 ## Contexto
 
-Hermes debe ejecutar trabajos del sistema operativo en Linux y supervisarlos durante su ciclo de vida. Para ello, crea procesos hijos que ejecutan comandos externos y necesita conocer su estado, capturar errores y permitir su cancelación si un Job no puede continuar.
-
-El sistema no requiere comunicación distribuida ni concurrencia compleja entre múltiples máquinas; sin embargo, sí requiere una forma segura y ligera de coordinar la interacción entre el proceso padre y cada proceso hijo. La solución debe ser compatible con la programación de sistemas en Linux y mantener la implementación simple, fiable y fácil de diagnosticar.
+El scheduler local necesita ejecutar programas, recoger su resultado y drenar stderr sin confundir ese canal con el protocolo TCP entre computadoras.
 
 ## Decisión
 
-Hermes utilizará un mecanismo de IPC basado en `pipes` anónimos, junto con `fork()`, `exec*()` y `waitpid()`, para comunicar el proceso padre con los procesos hijos que ejecutan cada Job.
+Se usan pipes anónimos, `fork()`, `dup2()`, `execvp()` y `waitpid()` para la supervisión local:
 
-La implementación seguirá este flujo:
+1. El padre crea antes de fork un pipe de stderr y otro auxiliar de errores de arranque, con cierre en exec cuando corresponde.
+2. Tras fork, el hijo configura grupo propio y muerte por desaparición del padre, redirige stdin/stdout a `/dev/null` y stderr al extremo de escritura.
+3. El hijo ejecuta el programa con argv separado. Si falla el arranque, informa el error por el canal auxiliar.
+4. El padre cierra los extremos que no necesita; el worker drena stderr durante la supervisión y recoge el resultado mediante waitpid.
+5. La cancelación y cierre usan señales y tratamiento de grupos propios, con gracia y escalamiento cuando corresponde.
 
-1. El proceso padre crea un hijo mediante `fork()`.
-2. El hijo reemplaza su imagen con el comando solicitado usando `execv()` o `execvp()`.
-3. El padre crea un `pipe` para capturar el `stderr` del hijo y redirige ese descriptor con `dup2()`.
-4. El padre lee el flujo del pipe para registrar errores o mensajes del proceso ejecutado.
-5. El padre usa `waitpid()` para sincronizar la finalización del proceso y obtener el código de salida.
-6. Si el Job debe cancelarse, Hermes envía `SIGTERM` al PID del proceso hijo.
-
-Este mecanismo es suficiente para la comunicación local dentro del mismo equipo, sin introducir dependencias de red, memoria compartida ni componentes adicionales de infraestructura.
+No se captura stdout completo ni se implementa una terminal interactiva. La comunicación remota TCP/JSON es una capa independiente, descrita en ADR-016.
 
 ## Justificación
 
-| Justificación     | La comunicación entre procesos mediante pipes es la opción más directa en Linux para coordinar un proceso padre con sus hijos, permitiendo capturar errores, controlar la terminación y sincronizar la ejecución sin introducir complejidad innecesaria. |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Alternativas      | Sockets Unix, FIFOs, memoria compartida o la utilización de archivos temporales para comunicación entre Hermes y los Jobs.                                                                                                                                |
-| Consecuencias     | El diseño resulta simple, eficiente y compatible con la API POSIX. Hermes puede ejecutar, supervisar y cancelar Jobs de manera determinista, con una trazabilidad de errores a través del `stderr` del proceso hijo. |
-| Riesgos           | Un pipe puede bloquearse si el proceso hijo escribe demasiada salida de error sin que el padre la lea a tiempo. Por eso, la lectura del pipe debe gestionarse de forma continua durante la ejecución del Job. |
-| Evidencia técnica | En la API de procesos se definen `iniciarProceso()`, `esperarProceso()` y `terminarProceso()` en [src/hermes/include/process.h](src/hermes/include/process.h). En [src/hermes/src/process/process.cpp](src/hermes/src/process/process.cpp) se crea el `pipe`, se redirige `stderr` con `dup2()` y se gestiona la finalización del hijo. En [src/hermes/src/job/job.cpp](src/hermes/src/job/job.cpp) se utilizan `pipeEscritura` y `pipeStderr` para capturar la salida y los errores del proceso ejecutado. |
+| Justificación | Los pipes son compatibles con el modelo padre-hijo y evitan una infraestructura de IPC adicional. |
+| --- | --- |
+| Alternativas | FIFOs, sockets Unix, memoria compartida o archivos temporales como canal. |
+| Consecuencias | Se distinguen error de arranque, stderr del programa y resultado de terminación. |
+| Riesgos | No drenar stderr puede bloquear el hijo; heredar extremos o descriptores innecesarios puede impedir detectar cierre o retener recursos. |
+| Evidencia técnica | [process.h](../../src/hermes/include/process.h), [process.cpp](../../src/hermes/src/process/process.cpp) y [scheduler.cpp](../../src/hermes/src/scheduler/scheduler.cpp); scripts [TC-006](../../verif/scripts/TC-006.sh), [TC-020](../../verif/scripts/TC-020.sh) y [TC-021](../../verif/scripts/TC-021.sh). |

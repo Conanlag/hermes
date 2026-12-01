@@ -116,7 +116,7 @@ Después de confirmar PC A aparecen las preguntas de la otra computadora:
 ```text
 Paso 2 — Registrar la otra computadora
 Nombre/ID de la otra computadora (por ejemplo PC-B o PC-C): PC-C
-IP LAN de la otra computadora (PC-C): 200.39.175.140
+IP LAN de la otra computadora (PC-C): 192.168.1.82
 ```
 
 Antes de pedir la IP se muestra el comando a ejecutar en esa otra computadora.
@@ -166,13 +166,13 @@ Ejemplo de estructura (los programas y direcciones son ilustrativos):
     "equipos": [
         {
             "id": "PC-B",
-            "ip_lan": "200.39.175.139",
+            "ip_lan": "192.168.1.81",
             "acceso": "gateway-PC-A",
             "regla_firewall": "Hermes-45820-PC-B"
         },
         {
             "id": "PC-C",
-            "ip_lan": "200.39.175.140",
+            "ip_lan": "192.168.1.82",
             "acceso": "gateway-PC-A",
             "regla_firewall": "Hermes-45820-PC-C"
         }
@@ -180,9 +180,8 @@ Ejemplo de estructura (los programas y direcciones son ilustrativos):
 }
 ```
 
-La IP `200.39.175.139` de PC B en esta estructura es solo un ejemplo; se debe
-registrar su dirección real. PC C utiliza la dirección proporcionada por el
-usuario. El gateway `172.25.64.1` pertenece a PC A y no se repite como dirección
+Las IP de PC B y PC C son ejemplos privados; deben sustituirse por sus
+direcciones reales dentro de los espacios admitidos. El gateway `172.25.64.1` pertenece a PC A y no se repite como dirección
 propia de cada equipo.
 
 Si el origen del gateway ya pertenecía a `pc-b-via-windows`, setup renombra ese
@@ -324,13 +323,10 @@ reiniciar. Esos pasos son etapas posteriores del plan de instalación.
 - [Microsoft: Find-NetRoute, selección de dirección y ruta](https://learn.microsoft.com/powershell/module/nettcpip/find-netroute).
 
 
-## PC B tiene una IP fuera de los rangos privados
+## Direcciones admitidas
 
-Una LAN puede asignar a PC B una IP como `200.39.175.140`. El asistente admite
-esa dirección individual: no exige que empiece por 10, 172.16–31 o 192.168.
-Se conserva la autorización explícita por IP, sin abrir una subred pública.
-No se aceptan direcciones de multicast, broadcast global, 0/8 ni link-local.
-En WSL NAT, ese dato se aplica a RemoteAddress del firewall de Windows; Hermes
-continúa registrando el origen real del proxy. No se debe reemplazar el gateway
-WSL por la IP de PC B. Poder registrar la IP no garantiza que el router o la red
-permitan comunicar las computadoras; se verifica después con Test-NetConnection.
+La validación actual solo admite loopback, RFC1918 (`10/8`, `172.16/12`, `192.168/16`) y el rango compartido VPN `100.64/10`. Las IPv4 individuales fuera de esos espacios también se rechazan; no existe una excepción pública /32.
+
+Si un equipo tiene una dirección fuera de esos rangos, este asistente no la admite como IP de acceso/equipo. Debe utilizarse conectividad con direcciones admitidas. En WSL NAT, Hermes autoriza el origen real del gateway privado y Windows limita el origen remoto con su firewall; esa intermediación no cambia la validación que hace el asistente sobre los datos ingresados.
+
+Obtener una IP admitida no garantiza conectividad: revisar ruta, puerto, firewall y permisos por separado. `0.0.0.0` no se usa como interfaz de escucha; elegir una IPv4 concreta.

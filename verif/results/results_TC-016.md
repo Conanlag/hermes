@@ -1,3 +1,9 @@
+# TC-016: resultados históricos de otro alcance
+
+Las ejecuciones conservadas a continuación corresponden a **persistencia y recuperación**. El script actual `verif/scripts/TC-016.sh` verifica **saturación y rechazo explícito (RF-25/RNF-29)**. Este historial no se presenta como evidencia de ese script actual ni se transforma en una ejecución nueva. Para acreditar su alcance vigente, ejecutar el caso en un entorno revisado y conservar su salida y código de salida.
+
+## Historial conservado
+
 
 ## Ejecucion: 2026-10-26 11:50:19 -0600
 

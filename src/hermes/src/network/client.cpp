@@ -196,7 +196,7 @@ int ejecutarClienteRed(int argc, char* argv[]) {
         std::size_t atendidas = 0;
         auto enviar = [&]() -> json {
             // RNF-14: el límite de petición se aplica al payload sin el '\n'.
-            const auto carga = json({{"version", 1}, {"request_id", id},
+            const auto carga = json({{"version", VERSION_PROTOCOLO}, {"request_id", id},
                 {"operation", remota}, {"params", params}}).dump();
             if (carga.size() > MAX_MENSAJE_RED)
                 throw std::invalid_argument("Solicitud demasiado grande: excede el máximo de la red");

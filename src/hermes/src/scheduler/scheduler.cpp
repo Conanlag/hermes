@@ -230,6 +230,96 @@ bool escribirPidScheduler(int descriptor, pid_t pid) {
     return true;
 }
 
+class BloqueoJobsCierre {
+public:
+    BloqueoJobsCierre() {
+        descriptor = open(
+            hermes::rutaDatos("jobs.lock").c_str(),
+            O_RDWR | O_CREAT | O_CLOEXEC,
+            0644
+        );
+        if (descriptor == -1) {
+            throw runtime_error("No se pudo abrir jobs.lock para cerrar admisiones");
+        }
+        while (flock(descriptor, LOCK_EX) == -1) {
+            if (errno == EINTR) continue;
+            const int errorBloqueo = errno;
+            close(descriptor);
+            descriptor = -1;
+            throw runtime_error(
+                "No se pudo bloquear jobs.lock para cerrar admisiones: " +
+                string(std::strerror(errorBloqueo))
+            );
+        }
+    }
+
+    ~BloqueoJobsCierre() {
+        if (descriptor >= 0) {
+            flock(descriptor, LOCK_UN);
+            close(descriptor);
+        }
+    }
+
+    BloqueoJobsCierre(const BloqueoJobsCierre&) = delete;
+    BloqueoJobsCierre& operator=(const BloqueoJobsCierre&) = delete;
+
+private:
+    int descriptor = -1;
+};
+
+void publicarMarcadorCierreScheduler() {
+    // Order the shutdown marker against Job persistence through jobs.lock.
+    BloqueoJobsCierre bloqueo;
+    const string ruta = hermes::rutaDatos("scheduler.stopping");
+    const int marcador = open(
+        ruta.c_str(),
+        O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC,
+        0600
+    );
+    if (marcador == -1) {
+        throw runtime_error("No se pudo crear scheduler.stopping");
+    }
+
+    const string contenido = "stopping\n";
+    ssize_t escritos = 0;
+    while (escritos < static_cast<ssize_t>(contenido.size())) {
+        const ssize_t resultado = write(
+            marcador,
+            contenido.data() + escritos,
+            contenido.size() - static_cast<size_t>(escritos)
+        );
+        if (resultado == -1 && errno == EINTR) continue;
+        if (resultado <= 0) {
+            const int errorEscritura = errno;
+            close(marcador);
+            throw runtime_error(
+                "No se pudo escribir scheduler.stopping: " +
+                string(std::strerror(errorEscritura))
+            );
+        }
+        escritos += resultado;
+    }
+    if (fsync(marcador) == -1) {
+        const int errorSync = errno;
+        close(marcador);
+        throw runtime_error(
+            "No se pudo sincronizar scheduler.stopping: " +
+            string(std::strerror(errorSync))
+        );
+    }
+    if (close(marcador) == -1) {
+        throw runtime_error("No se pudo cerrar scheduler.stopping");
+    }
+}
+
+void retirarMarcadorCierreScheduler() {
+    BloqueoJobsCierre bloqueo;
+    const string ruta = hermes::rutaDatos("scheduler.stopping");
+    if (unlink(ruta.c_str()) == -1 && errno != ENOENT) {
+        throw runtime_error("No se pudo retirar scheduler.stopping");
+    }
+}
+
 // Persiste el PID y la identidad del proceso recién creado.
 //
 // La identidad (boot_id + starttime) es lo que permite a la recuperación
@@ -860,6 +950,19 @@ void coordinarApagado() {
         sleep_for(milliseconds(50));
     }
 
+    try {
+        publicarMarcadorCierreScheduler();
+    } catch (const std::exception& e) {
+        try {
+            hermes::EventLog::log_event_system(
+                hermes::EventLevel::ERROR,
+                "No se pudo cerrar la admisión durante el apagado del scheduler",
+                {{"detalle", hermes::detalleSeguro(e)}}
+            );
+        } catch (...) {
+        }
+    }
+
     std::map<unsigned int, TrabajoActivo> pendientes;
 
     {
@@ -1214,10 +1317,10 @@ int detenerSchedulerOrdenadamente() {
             const int resultadoLimpieza = ftruncate(descriptor, 0);
             const int errorLimpieza =
                 resultadoLimpieza == -1 ? errno : 0;
-            flock(descriptor, LOCK_UN);
-            close(descriptor);
 
             if (resultadoLimpieza == -1) {
+                flock(descriptor, LOCK_UN);
+                close(descriptor);
                 error(
                     "El scheduler terminó, pero no se pudo limpiar su "
                     "identificador: ",
@@ -1225,6 +1328,22 @@ int detenerSchedulerOrdenadamente() {
                 );
                 return 1;
             }
+
+            try {
+                retirarMarcadorCierreScheduler();
+            } catch (const exception& e) {
+                flock(descriptor, LOCK_UN);
+                close(descriptor);
+                error(
+                    "El scheduler terminó, pero no se pudo retirar "
+                    "scheduler.stopping: ",
+                    hermes::detalleSeguro(e)
+                );
+                return 1;
+            }
+
+            flock(descriptor, LOCK_UN);
+            close(descriptor);
 
             if (senalEnviada) {
                 info("Scheduler detenido correctamente.");
@@ -1258,10 +1377,31 @@ int detenerSchedulerOrdenadamente() {
             }
 
             if (pidEncontrado) {
+                try {
+                    publicarMarcadorCierreScheduler();
+                } catch (const exception& e) {
+                    close(descriptor);
+                    error(
+                        "No se pudo cerrar la admisión del scheduler: ",
+                        hermes::detalleSeguro(e)
+                    );
+                    return 1;
+                }
                 if (kill(pid, SIGTERM) == 0) {
                     senalEnviada = true;
                 } else if (errno != ESRCH) {
                     const int errorSenal = errno;
+                    try {
+                        retirarMarcadorCierreScheduler();
+                    } catch (const exception& e) {
+                        close(descriptor);
+                        error(
+                            "No se pudo solicitar el apagado del scheduler ni "
+                            "retirar scheduler.stopping: ",
+                            hermes::detalleSeguro(e)
+                        );
+                        return 1;
+                    }
                     close(descriptor);
                     error(
                         "No se pudo solicitar el apagado del scheduler: ",
@@ -1320,6 +1460,17 @@ void iniciarSchedulerSiNecesario(int trabajosMaximos) {
         throw runtime_error(
             "No se pudo preparar scheduler.lock: " +
             string(std::strerror(errorTruncado))
+        );
+    }
+
+    try {
+        retirarMarcadorCierreScheduler();
+    } catch (const exception& e) {
+        flock(descriptor, LOCK_UN);
+        close(descriptor);
+        throw runtime_error(
+            "No se pudo preparar el estado de cierre del scheduler: " +
+            hermes::detalleSeguro(e)
         );
     }
 
